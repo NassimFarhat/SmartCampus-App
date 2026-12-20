@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+
+/*
+ * Jetons de la charte SmartCampus : encre ardoise, papier froid, olive (ISB, actions) et bleu de mer (IIT, liens).
+ * Une seule famille, IBM Plex Sans (et sa version arabe pour les réponses en arabe).
+ */
+@theme {
+  --color-ink: #1c2b33;
+  --color-muted: #5d6b70;
+  --color-paper: #f6f7f4;
+  --color-surface: #ffffff;
+  --color-line: #dde2da;
+  --color-line-strong: #c3cabf;
+  --color-olive: #56662b;
+  --color-olive-dark: #44521f;
+  --color-olive-soft: #eef1e4;
+  --color-sea: #1d6a86;
+  --color-sea-soft: #e4f0f4;
+  --color-danger: #a3271f;
+  --color-danger-soft: #fbeceb;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf3dc;
+  --color-ok: #2e6b3a;
+  --color-ok-soft: #e7f2e9;
+
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-arabic: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.3125rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.5rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    font-size: var(--text-base);
+    line-height: 1.55;
+    min-height: 100dvh;
+  }
+  h1, h2, h3 {
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  a {
+    color: var(--color-sea);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-sea);
+    outline-offset: 2px;
+  }
+  [dir='rtl'] {
+    font-family: var(--font-arabic);
+    line-height: 1.8;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@keyframes caret {
+  50% { opacity: 0; }
+}
+.typing-caret::after {
+  content: '';
+  display: inline-block;
+  width: 0.5ch;
+  height: 1.1em;
+  margin-inline-start: 2px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  animation: caret 1s step-end infinite;
+}

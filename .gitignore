@@ -1,0 +1,17 @@
+# Dépendances et builds
+node_modules/
+dist/
+.next/
+*.tsbuildinfo
+
+# Secrets et réglages locaux
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+
+# Journaux, état local, compte de test
+logs/
+*.pid
+tools/compte-test.md

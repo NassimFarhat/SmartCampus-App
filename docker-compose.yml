@@ -1,0 +1,82 @@
+# SmartCampus complet : une brique par conteneur.
+#   postgres  base métier (comptes, formations, conversations, candidats, campagnes)     127.0.0.1:5433
+#   qdrant    base vectorielle du service IA                                            127.0.0.1:6333
+#   llm       service IA (FastAPI) : RAG, réponses, voix ; dossier ../SmartCampus-LLM    127.0.0.1:8001
+#   backend   API NestJS                                                                127.0.0.1:3001
+#   frontend  interface Next.js                                                         127.0.0.1:3000
+#   whatsapp  passerelle du webhook WhatsApp + tunnel HTTPS (profil « whatsapp », lancé si WhatsApp est configuré)
+# Le modèle de langue tourne dans Ollama sur le PC (carte graphique, modèles partagés) : http://host.docker.internal:11434.
+# Secrets : backend/.env (jamais dans l'image). Lancement : demarrer.bat ; arrêt : arreter.bat.
+name: smartcampus
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: smartcampus, POSTGRES_USER: smartcampus, POSTGRES_PASSWORD: smartcampus }
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U smartcampus"], interval: 5s, retries: 20 }
+    deploy: { resources: { limits: { memory: 512m } } }
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.0
+    ports: ["127.0.0.1:6333:6333"]
+    volumes: [qdrant:/qdrant/storage]
+    deploy: { resources: { limits: { memory: 1g } } }
+    restart: unless-stopped
+
+  llm:
+    build: ../SmartCampus-LLM
+    image: smartcampus-llm
+    ports: ["127.0.0.1:8001:8001"]
+    environment:
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      QDRANT_URL: http://qdrant:6333
+      SERVICE_API_KEY: ${AI_SERVICE_API_KEY:-}
+      DATABASE_URL: postgresql://smartcampus:smartcampus@postgres:5432/smartcampus
+      BACKEND_URL: http://backend:3001
+    volumes:
+      - ../SmartCampus-LLM/data:/app/data
+      - ../SmartCampus-LLM/logs:/app/logs
+      - ../SmartCampus-LLM/config.yaml:/app/config.yaml
+      - ${USERPROFILE:-~}/.cache/huggingface:/root/.cache/huggingface
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: { qdrant: { condition: service_started }, postgres: { condition: service_healthy } }
+    deploy: { resources: { limits: { memory: 3g, cpus: "4" } } }
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: smartcampus-backend
+    env_file: [./backend/.env]
+    environment:
+      PORT: "3001"
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://smartcampus:smartcampus@postgres:5432/smartcampus
+      AI_SERVICE_URL: http://llm:8001
+      FRONTEND_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+      WHATSAPP_PUBLIC_URL_FILE: /app/logs/whatsapp-url.txt
+    ports: ["127.0.0.1:3001:3001"]
+    volumes: ["./logs:/app/logs:ro"]
+    depends_on: { postgres: { condition: service_healthy }, llm: { condition: service_started } }
+    deploy: { resources: { limits: { memory: 512m } } }
+    restart: unless-stopped
+
+  frontend:
+    build: { context: ./frontend, args: { BACKEND_URL: "http://backend:3001" } }
+    image: smartcampus-frontend
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [backend]
+    deploy: { resources: { limits: { memory: 512m } } }
+    restart: unless-stopped
+
+  whatsapp:
+    profiles: [whatsapp]
+    build: { context: ., dockerfile: deploy/whatsapp.Dockerfile }
+    image: smartcampus-whatsapp
+    volumes: ["./logs:/app/logs"]
+    depends_on: [backend]
+    deploy: { resources: { limits: { memory: 128m } } }
+    restart: unless-stopped
+
+volumes: { pg: {}, qdrant: {} }
